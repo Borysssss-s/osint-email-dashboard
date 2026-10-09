@@ -92,8 +92,11 @@ async function ejecutar() {
 
   if (!respuesta.ok) {
     const error = await respuesta.json().catch(() => ({}));
+    const detalle = Array.isArray(error.detail)
+      ? error.detail.map((e) => e.msg).join("; ")
+      : error.detail;
     // No mostramos el objetivo en el aviso: podría ser una contraseña.
-    return mostrarAviso(`Error ${respuesta.status}: ${error.detail ?? "petición rechazada"}`);
+    return mostrarAviso(`Error ${respuesta.status}: ${detalle ?? "petición rechazada"}`);
   }
 
   const datos = await respuesta.json();
