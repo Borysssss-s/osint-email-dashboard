@@ -1,7 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from app.schemas.email import EmailValidationRequest, EmailValidationResponse
+from app.schemas.enumeration import EnumerationRequest, EnumerationResponse
 from app.services.email_validator import InvalidEmailError, check_mx, parse_email
+from app.services.enumeration import enumerate_email
+from app.services.site_catalog import get_sites
 
 router = APIRouter(prefix="/api/v1/emails", tags=["emails"])
 
@@ -11,7 +14,6 @@ async def validate_email(payload: EmailValidationRequest) -> EmailValidationResp
     try:
         _, domain = parse_email(payload.email)
     except InvalidEmailError as exc:
-        # Fallo de sintaxis: no hacemos consultas de red.
         return EmailValidationResponse(
             email=payload.email,
             syntax_valid=False,
@@ -26,4 +28,21 @@ async def validate_email(payload: EmailValidationRequest) -> EmailValidationResp
         mx_valid=mx.has_mx,
         mx_hosts=mx.mx_hosts,
         message=mx.error or "el dominio acepta correo (registros MX)",
+    )
+
+
+@router.post("/enumerate", response_model=EnumerationResponse)
+async def enumerate(payload: EnumerationRequest) -> EnumerationResponse:
+    try:
+        parse_email(payload.email)
+    except InvalidEmailError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    results = await enumerate_email(payload.email, get_sites())
+    found = sum(1 for r in results if r.status == "found")
+    return EnumerationResponse(
+        email=payload.email,
+        checked=len(results),
+        found=found,
+        results=results,
     )

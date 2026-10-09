@@ -1,0 +1,11 @@
+{
+  "sites": [
+    {
+      "name": "Gravatar",
+      "url_template": "https://www.gravatar.com/{email_md5}.json",
+      "method": "GET",
+      "found_status": [200],
+      "not_found_status": [404]
+    }
+  ]
+}
