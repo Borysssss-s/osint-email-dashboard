@@ -1,0 +1,7 @@
+services:
+  osint:
+    build: .
+    ports:
+      # Solo accesible desde esta máquina, nunca desde la red local.
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
