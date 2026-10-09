@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OSINT Email Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <main class="max-w-5xl mx-auto p-6 space-y-6">
+
+    <header>
+      <h1 class="text-2xl font-semibold">OSINT Email Dashboard</h1>
+      <p class="text-sm text-slate-400">Uso autorizado únicamente. Consulta solo datos de identidades sobre las que tengas permiso.</p>
+    </header>
+
+    <section class="bg-slate-900 rounded-xl p-5 space-y-4">
+      <div class="flex gap-3">
+        <input id="objetivo" type="text" placeholder="correo@ejemplo.com o alias"
+               class="flex-1 bg-slate-800 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500">
+        <select id="modulo" class="bg-slate-800 rounded-lg px-3 py-2">
+          <option value="emails">Correo</option>
+          <option value="usernames">Alias</option>
+          <option value="passwords">Contraseña</option>
+        </select>
+        <button id="ejecutar" class="bg-sky-600 hover:bg-sky-500 rounded-lg px-5 py-2 font-medium">
+          Ejecutar
+        </button>
+      </div>
+      <p id="aviso" class="text-sm text-amber-400 hidden"></p>
+    </section>
+
+    <section class="bg-slate-900 rounded-xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-semibold">Resultados</h2>
+        <div class="flex gap-2">
+          <button id="exportar-json" class="bg-slate-800 hover:bg-slate-700 rounded-lg px-3 py-1 text-sm">JSON</button>
+          <button id="exportar-csv" class="bg-slate-800 hover:bg-slate-700 rounded-lg px-3 py-1 text-sm">CSV</button>
+        </div>
+      </div>
+      <table class="w-full text-sm">
+        <thead class="text-left text-slate-400">
+          <tr><th class="py-2">Fuente</th><th>Estado</th><th>HTTP</th></tr>
+        </thead>
+        <tbody id="resultados"></tbody>
+      </table>
+    </section>
+
+    <section class="bg-slate-900 rounded-xl p-5">
+      <h2 class="font-semibold mb-3">Consola</h2>
+      <pre id="consola" class="bg-black rounded-lg p-4 h-64 overflow-y-auto text-xs text-emerald-400"></pre>
+    </section>
+
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
