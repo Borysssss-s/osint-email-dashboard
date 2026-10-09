@@ -5,6 +5,7 @@ from urllib.parse import quote
 
 import httpx
 
+from app.core.events import Event, event_bus
 from app.schemas.enumeration import SiteResult, SiteRule
 
 # Lista pequeña de cabeceras de navegadores comunes. Es cortesía, no evasión.
@@ -31,6 +32,22 @@ def classify(rule: SiteRule, status_code: int) -> str:
     return "unknown"
 
 
+def _publish_site(result: SiteResult) -> None:
+    # Sin el correo: el evento solo identifica el sitio y el resultado.
+    event_bus.publish(
+        Event(
+            kind="result",
+            message=f"{result.site}: {result.status}",
+            data={
+                "module": "emails",
+                "site": result.site,
+                "status": result.status,
+                "http_status": result.http_status,
+            },
+        )
+    )
+
+
 async def check_site(
     client: httpx.AsyncClient,
     rule: SiteRule,
@@ -50,15 +67,18 @@ async def check_site(
         try:
             response = await client.request(rule.method, url, headers=headers)
         except httpx.TimeoutException:
-            return SiteResult(site=rule.name, status="error", detail="timeout")
+            result = SiteResult(site=rule.name, status="error", detail="timeout")
         except httpx.HTTPError as exc:
-            return SiteResult(site=rule.name, status="error", detail=type(exc).__name__)
+            result = SiteResult(site=rule.name, status="error", detail=type(exc).__name__)
+        else:
+            result = SiteResult(
+                site=rule.name,
+                status=classify(rule, response.status_code),
+                http_status=response.status_code,
+            )
 
-    return SiteResult(
-        site=rule.name,
-        status=classify(rule, response.status_code),
-        http_status=response.status_code,
-    )
+    _publish_site(result)
+    return result
 
 
 async def enumerate_email(
@@ -71,6 +91,10 @@ async def enumerate_email(
     timeout: float = 10.0,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> list[SiteResult]:
+    event_bus.publish(
+        Event(kind="system", message=f"enumeración de correo iniciada ({len(sites)} sitios)")
+    )
+
     semaphore = asyncio.Semaphore(max_concurrency)
     async with httpx.AsyncClient(
         timeout=timeout, follow_redirects=True, transport=transport
@@ -79,4 +103,14 @@ async def enumerate_email(
             check_site(client, rule, email, semaphore, min_delay, max_delay)
             for rule in sites
         ]
-        return list(await asyncio.gather(*tasks))
+        results = list(await asyncio.gather(*tasks))
+
+    found = sum(1 for r in results if r.status == "found")
+    event_bus.publish(
+        Event(
+            kind="system",
+            message=f"enumeración de correo terminada: {found} de {len(results)} encontrados",
+            data={"module": "emails", "found": found, "checked": len(results)},
+        )
+    )
+    return results

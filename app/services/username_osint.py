@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 import httpx
 
+from app.core.events import Event, event_bus
 from app.schemas.username import PlatformRule, UsernameResult
 from app.services.enumeration import USER_AGENTS
 
@@ -56,6 +57,22 @@ def classify(rule: PlatformRule, status_code: int, body: str) -> str:
     return "unknown"
 
 
+def _publish_platform(result: UsernameResult) -> None:
+    # Sin el alias: el evento solo identifica la plataforma y el resultado.
+    event_bus.publish(
+        Event(
+            kind="result",
+            message=f"{result.platform}: {result.status}",
+            data={
+                "module": "usernames",
+                "platform": result.platform,
+                "status": result.status,
+                "http_status": result.http_status,
+            },
+        )
+    )
+
+
 async def check_platform(
     client: httpx.AsyncClient,
     rule: PlatformRule,
@@ -75,18 +92,21 @@ async def check_platform(
         try:
             response = await client.get(url, headers=headers)
         except httpx.TimeoutException:
-            return UsernameResult(platform=rule.name, url=url, status="error", detail="timeout")
+            result = UsernameResult(platform=rule.name, url=url, status="error", detail="timeout")
         except httpx.HTTPError as exc:
-            return UsernameResult(
+            result = UsernameResult(
                 platform=rule.name, url=url, status="error", detail=type(exc).__name__
             )
+        else:
+            result = UsernameResult(
+                platform=rule.name,
+                url=url,
+                status=classify(rule, response.status_code, response.text),
+                http_status=response.status_code,
+            )
 
-    return UsernameResult(
-        platform=rule.name,
-        url=url,
-        status=classify(rule, response.status_code, response.text),
-        http_status=response.status_code,
-    )
+    _publish_platform(result)
+    return result
 
 
 async def check_username(
@@ -99,6 +119,10 @@ async def check_username(
     timeout: float = 10.0,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> list[UsernameResult]:
+    event_bus.publish(
+        Event(kind="system", message=f"búsqueda de alias iniciada ({len(platforms)} plataformas)")
+    )
+
     semaphore = asyncio.Semaphore(max_concurrency)
     # follow_redirects=False: una redirección no se interpreta como existencia.
     async with httpx.AsyncClient(
@@ -108,4 +132,14 @@ async def check_username(
             check_platform(client, rule, username, semaphore, min_delay, max_delay)
             for rule in platforms
         ]
-        return list(await asyncio.gather(*tasks))
+        results = list(await asyncio.gather(*tasks))
+
+    found = sum(1 for r in results if r.status == "found")
+    event_bus.publish(
+        Event(
+            kind="system",
+            message=f"búsqueda de alias terminada: {found} de {len(results)} encontrados",
+            data={"module": "usernames", "found": found, "checked": len(results)},
+        )
+    )
+    return results

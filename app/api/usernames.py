@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 
+from app.core.events import Event, event_bus
 from app.schemas.username import UsernameRequest, UsernameResponse
 from app.services.username_osint import (
     InvalidUsernameError,
