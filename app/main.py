@@ -1,16 +1,21 @@
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pathlib import Path
 
 from app.api import emails, export, health, passwords, stream, usernames
 from app.core.config import settings
+from app.core.errors import validation_exception_handler
 
 FRONTEND_DIR = Path(__file__).resolve().parents[1] / "frontend"
 
 
 def create_app() -> FastAPI:
     app = FastAPI(title=settings.app_name, version=settings.app_version)
+    app.add_exception_handler(RequestValidationError, validation_exception_handler)
+
     app.include_router(health.router)
     app.include_router(emails.router)
     app.include_router(passwords.router)
