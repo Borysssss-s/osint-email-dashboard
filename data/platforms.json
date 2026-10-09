@@ -1,0 +1,29 @@
+{
+  "platforms": [
+    {
+      "name": "GitHub",
+      "url_template": "https://github.com/{username}",
+      "found_status": [200],
+      "not_found_status": [404]
+    },
+    {
+      "name": "GitLab",
+      "url_template": "https://gitlab.com/{username}",
+      "found_status": [200],
+      "not_found_status": [404]
+    },
+    {
+      "name": "DEV Community",
+      "url_template": "https://dev.to/{username}",
+      "found_status": [200],
+      "not_found_status": [404],
+      "not_found_text": "page doesn't exist"
+    },
+    {
+      "name": "Codeberg",
+      "url_template": "https://codeberg.org/{username}",
+      "found_status": [200],
+      "not_found_status": [404]
+    }
+  ]
+}
